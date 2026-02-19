@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador PRO</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Inter',sans-serif}
+body{background:#0f172a;color:#fff;display:flex;min-height:100vh}
+
+.sidebar{
+width:240px;
+background:#111827;
+padding:20px;
+display:flex;
+flex-direction:column;
+gap:10px;
+}
+
+.sidebar button{
+padding:12px;
+border:none;
+border-radius:12px;
+background:#1f2937;
+color:#fff;
+cursor:pointer;
+transition:.2s;
+}
+
+.sidebar button:hover{background:#374151}
+
+.main{flex:1;padding:20px}
+
+.section{display:none}
+.section.active{display:block}
+
+.card{
+background:#1f2937;
+padding:20px;
+border-radius:18px;
+margin-bottom:20px;
+box-shadow:0 10px 25px rgba(0,0,0,.4);
+}
+
+input,select,textarea{
+width:100%;
+padding:10px;
+margin:6px 0;
+border:none;
+border-radius:10px;
+background:#111827;
+color:#fff;
+}
+
+textarea{height:100px}
+
+.btn{
+background:linear-gradient(90deg,#6366f1,#8b5cf6);
+border:none;
+padding:10px;
+border-radius:10px;
+color:#fff;
+cursor:pointer;
+margin-top:8px;
+width:100%;
+}
+
+.btn-danger{background:#7f1d1d}
+
+.option{
+padding:10px;
+margin:6px 0;
+border-radius:10px;
+background:#111827;
+cursor:pointer;
+transition:.2s;
+}
+
+.option.selected{border:2px solid #6366f1}
+.option.correct{background:#065f46}
+.option.wrong{background:#7f1d1d}
+
+img.preview{
+width:100%;
+margin-top:10px;
+border-radius:12px;
+}
+
+@media(max-width:768px){
+body{flex-direction:column}
+.sidebar{width:100%;flex-direction:row;overflow-x:auto}
+.sidebar button{flex:1;font-size:12px}
+}
+</style>
+</head>
+
+<body>
+
+<div class="sidebar">
+<button onclick="show('home')">🏠 Inicio</button>
+<button onclick="show('create')">➕ Crear</button>
+<button onclick="show('notes')">📚 Apuntes</button>
+<button onclick="show('ranking')">🏆 Ranking</button>
+<button onclick="changeUser()">👤 Cambiar usuario</button>
+</div>
+
+<div class="main">
+
+<!-- LOGIN -->
+<div id="login" class="section active">
+<div class="card">
+<h2>Ingresa tu nombre Joto</h2>
+<input id="usernameInput">
+<button class="btn" onclick="saveUser()">Entrar</button>
+</div>
+</div>
+
+<!-- HOME -->
+<div id="home" class="section">
+<h2>Bienvenido <span id="usernameDisplay"></span></h2>
+<div id="examList"></div>
+</div>
+
+<!-- CREAR -->
+<div id="create" class="section">
+<div class="card">
+
+<input id="examName" placeholder="Nombre del examen">
+
+<h3>Agregar pregunta</h3>
+
+<input id="questionText" placeholder="Pregunta">
+
+<input type="file" id="questionImage" accept="image/*">
+<img id="imagePreview" class="preview" style="display:none">
+
+<input id="optA" placeholder="Opción A">
+<input id="optB" placeholder="Opción B">
+<input id="optC" placeholder="Opción C">
+
+<select id="correct">
+<option value="">Selecciona correcta</option>
+<option value="A">A</option>
+<option value="B">B</option>
+<option value="C">C</option>
+</select>
+
+<button class="btn" onclick="addQuestion()">Agregar pregunta</button>
+<button class="btn" onclick="saveExam()">Guardar El Perro Examen Dando Click</button>
+
+<div id="preview"></div>
+
+</div>
+</div>
+
+<!-- EXAMEN -->
+<div id="exam" class="section">
+<div id="examContainer"></div>
+</div>
+
+<!-- APUNTES -->
+<div id="notes" class="section">
+<div class="card">
+<h3>Nuevo apunte</h3>
+<textarea id="noteText" placeholder="Escribe texto"></textarea>
+<input type="file" id="noteFile" accept="image/*,.pdf">
+<button class="btn" onclick="saveNote()">Guardar apunte</button>
+</div>
+<div id="notesList"></div>
+</div>
+
+<!-- RANKING -->
+<div id="ranking" class="section">
+<h2>Ranking</h2>
+<div id="rankingList"></div>
+</div>
+
+</div>
+
+<script>
+
+let tempQuestions=[]
+let currentExam=null
+let answers={}
+let currentUser=null
+let examFinished=false
+
+show("login")
+
+function saveUser(){
+const name=document.getElementById("usernameInput").value.trim()
+if(!name){alert("Escribe tu nombre");return}
+currentUser=name
+document.getElementById("usernameDisplay").innerText=name
+loadAll()
+show("home")
+}
+
+function changeUser(){
+currentUser=null
+document.getElementById("usernameInput").value=""
+show("login")
+}
+
+function show(id){
+document.querySelectorAll(".section").forEach(s=>s.classList.remove("active"))
+document.getElementById(id).classList.add("active")
+}
+
+document.getElementById("questionImage").addEventListener("change",function(){
+const file=this.files[0]
+if(!file)return
+const reader=new FileReader()
+reader.onload=e=>{
+document.getElementById("imagePreview").src=e.target.result
+document.getElementById("imagePreview").style.display="block"
+document.getElementById("imagePreview").dataset.base64=e.target.result
+}
+reader.readAsDataURL(file)
+})
+
+function addQuestion(){
+
+const q=document.getElementById("questionText").value.trim()
+const A=document.getElementById("optA").value.trim()
+const B=document.getElementById("optB").value.trim()
+const C=document.getElementById("optC").value.trim()
+const correct=document.getElementById("correct").value
+const image=document.getElementById("imagePreview").dataset.base64||null
+
+if(!q||!A||!B||!C||!correct){
+alert("Completa todos los campos")
+return
+}
+
+tempQuestions.push({q,A,B,C,correct,image})
+
+document.getElementById("preview").innerHTML+=
+`<div class="card">Pregunta ${tempQuestions.length} agregada ✅</div>`
+
+document.getElementById("questionText").value=""
+document.getElementById("optA").value=""
+document.getElementById("optB").value=""
+document.getElementById("optC").value=""
+document.getElementById("correct").value=""
+document.getElementById("questionImage").value=""
+document.getElementById("imagePreview").style.display="none"
+document.getElementById("imagePreview").dataset.base64=""
+}
+
+function saveExam(){
+
+const name=document.getElementById("examName").value.trim()
+if(!name||tempQuestions.length===0){
+alert("Completa examen")
+return
+}
+
+let exams=JSON.parse(localStorage.getItem("exams")||"[]")
+exams.push({name,questions:tempQuestions})
+localStorage.setItem("exams",JSON.stringify(exams))
+
+tempQuestions=[]
+document.getElementById("preview").innerHTML=""
+document.getElementById("examName").value=""
+
+loadAll()
+show("home")
+}
+
+function loadExamList(){
+const exams=JSON.parse(localStorage.getItem("exams")||"[]")
+let html=""
+exams.forEach((e,i)=>{
+html+=`
+<div class="card">
+<h3>${e.name}</h3>
+<button class="btn" onclick="startExam(${i})">Hacer examen</button>
+<button class="btn btn-danger" onclick="deleteExam(${i})">Eliminar</button>
+</div>
+`
+})
+document.getElementById("examList").innerHTML=html
+}
+
+function deleteExam(index){
+let exams=JSON.parse(localStorage.getItem("exams")||"[]")
+exams.splice(index,1)
+localStorage.setItem("exams",JSON.stringify(exams))
+loadAll()
+}
+
+function startExam(index){
+const exams=JSON.parse(localStorage.getItem("exams"))
+currentExam=exams[index]
+answers={}
+examFinished=false
+
+let html="<div class='card'>"
+
+currentExam.questions.forEach((q,i)=>{
+html+=`<p><strong>${q.q}</strong></p>`
+if(q.image) html+=`<img src="${q.image}" class="preview">`
+
+;["A","B","C"].forEach(letter=>{
+html+=`
+<div class="option" data-q="${i}" data-val="${letter}" onclick="selectAnswer(this)">
+${letter}) ${q[letter]}
+</div>
+`
+})
+html+="<hr>"
+})
+
+html+=`<button class="btn" onclick="finishExam()">Terminar</button></div>`
+
+document.getElementById("examContainer").innerHTML=html
+show("exam")
+}
+
+function selectAnswer(el){
+if(examFinished)return
+const q=el.dataset.q
+answers[q]=el.dataset.val
+document.querySelectorAll(`[data-q='${q}']`).forEach(o=>o.classList.remove("selected"))
+el.classList.add("selected")
+}
+
+function finishExam(){
+examFinished=true
+let score=0
+
+currentExam.questions.forEach((q,i)=>{
+document.querySelectorAll(`[data-q='${i}']`).forEach(option=>{
+if(option.dataset.val===q.correct){
+option.classList.add("correct")
+}
+if(answers[i] && answers[i]!==q.correct && option.dataset.val===answers[i]){
+option.classList.add("wrong")
+}
+})
+if(answers[i]===q.correct)score++
+})
+
+alert("Puntaje: "+score)
+
+let attempts=JSON.parse(localStorage.getItem("attempts")||"[]")
+attempts.push({examName:currentExam.name,user:currentUser,score})
+localStorage.setItem("attempts",JSON.stringify(attempts))
+
+loadRanking()
+}
+
+function saveNote(){
+const text=document.getElementById("noteText").value.trim()
+const file=document.getElementById("noteFile").files[0]
+
+if(!text && !file){
+alert("Agrega texto o archivo")
+return
+}
+
+let reader=new FileReader()
+
+reader.onload=function(e){
+let notes=JSON.parse(localStorage.getItem("notes")||"[]")
+notes.push({
+text,
+fileData:e.target.result,
+fileType:file?file.type:null
+})
+localStorage.setItem("notes",JSON.stringify(notes))
+loadNotes()
+}
+
+if(file){
+reader.readAsDataURL(file)
+}else{
+reader.onload({target:{result:null}})
+}
+}
+
+function loadNotes(){
+let notes=JSON.parse(localStorage.getItem("notes")||"[]")
+let html=""
+notes.forEach(n=>{
+html+=`<div class="card">`
+if(n.text) html+=`<p>${n.text}</p>`
+if(n.fileData){
+if(n.fileType && n.fileType.includes("image")){
+html+=`<img src="${n.fileData}" class="preview">`
+}
+if(n.fileType && n.fileType.includes("pdf")){
+html+=`<a href="${n.fileData}" target="_blank" class="btn">Ver PDF</a>`
+}
+}
+html+=`</div>`
+})
+document.getElementById("notesList").innerHTML=html
+}
+
+function loadRanking(){
+const attempts=JSON.parse(localStorage.getItem("attempts")||"[]")
+const exams=JSON.parse(localStorage.getItem("exams")||"[]")
+let html=""
+
+exams.forEach(exam=>{
+html+=`<div class="card"><h3>${exam.name}</h3>`
+let examAttempts=attempts.filter(a=>a.examName===exam.name).sort((a,b)=>b.score-a.score)
+examAttempts.forEach((r,i)=>{
+let medal=i==0?"🥇":i==1?"🥈":i==2?"🥉":""
+html+=`<div class="option">${medal} ${r.user} - ${r.score}</div>`
+})
+html+="</div>"
+})
+
+document.getElementById("rankingList").innerHTML=html
+}
+
+function loadAll(){
+loadExamList()
+loadRanking()
+loadNotes()
+}
+
+</script>
+</body>
+</html>
